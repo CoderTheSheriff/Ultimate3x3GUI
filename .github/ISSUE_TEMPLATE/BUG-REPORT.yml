@@ -61,11 +61,3 @@ body:
       render: text
     validations:
       required: false
-
-  - type: checkboxes
-    id: confirm
-    attributes:
-      label: Scope Confirmation
-      options:
-        - label: I confirm this report is about Ultimate3x3GUI and not about an engine's choice of moves or playing strength.
-          required: true
