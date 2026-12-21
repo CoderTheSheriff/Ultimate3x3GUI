@@ -1,0 +1,59 @@
+name: Repo Hygiene
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  hygiene:
+    name: Config, Artifacts & Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate JSON and YAML files
+        run: |
+          python3 - << 'EOF'
+          import json
+          import pathlib
+          import yaml
+
+          for p in pathlib.Path('.').rglob('*.json'):
+              if 'node_modules' in p.parts:
+                  continue
+              json.loads(p.read_text(encoding='utf-8'))
+              print(f'Valid JSON: {p}')
+
+          for pattern in ('*.yml', '*.yaml'):
+              for p in pathlib.Path('.github').rglob(pattern):
+                  yaml.safe_load(p.read_text(encoding='utf-8'))
+                  print(f'Valid YAML: {p}')
+          EOF
+
+      - name: Check for committed build artifacts
+        run: |
+          bad=$(git ls-files dist node_modules qox-builds qox_build '*.exe' '*.nn3u' '*.out' '*.bin')
+          if [ -n "$bad" ]; then
+            echo "Build or binary artifacts should not be committed:"
+            echo "$bad"
+            exit 1
+          fi
+
+      - name: Check for missing files referenced by package.json
+        run: |
+          node -e "const fs = require('fs'); const pkg = require('./package.json'); if (!fs.existsSync(pkg.main)) { console.error('Missing main entry:', pkg.main); process.exit(1); }"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Security audit (advisory)
+        continue-on-error: true
+        run: |
+          if [ -f package-lock.json ]; then
+            npm audit --audit-level=high
+          fi
