@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-check:
+    name: Build & Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Syntax check Electron and demo engine
+        shell: bash
+        run: |
+          for f in electron/*.js demo-engine/*.js; do
+            node --check "$f"
+          done
+
+      - name: Build renderer
+        run: npm run build
+
+      - name: Verify build output
+        shell: bash
+        run: test -f dist/index.html
+
+      - name: U3P demo engine smoke test
+        shell: bash
+        run: |
+          node - << 'EOF'
+          const { spawn } = require('child_process');
+          const proc = spawn(process.execPath, ['demo-engine/demo-u3p-engine.js'], {
+            stdio: ['pipe', 'pipe', 'pipe']
+          });
+          let out = '';
+          let err = '';
+          let sentBye = false;
+          const timer = setTimeout(() => {
+            proc.kill();
+            console.error('Demo engine timed out:\n' + out);
+            process.exit(1);
+          }, 15000);
+          proc.stdout.on('data', (d) => {
+            out += d.toString('utf8');
+            if (!sentBye && /^best \d+/m.test(out)) {
+              sentBye = true;
+              proc.stdin.write('bye\n');
+            }
+          });
+          proc.stderr.on('data', (d) => { err += d.toString('utf8'); });
+          proc.stdin.write([
+            'hello',
+            'about',
+            'listopt',
+            'startplay',
+            'srch perft 2',
+            'startplay place 41 33 12',
+            'startplay place 41',
+            'srch depth 4'
+          ].join('\n') + '\n');
+          proc.on('exit', (code) => {
+            clearTimeout(timer);
+            if (code !== 0 || err) {
+              console.error('Demo engine failed:', { code, err, out });
+              process.exit(1);
+            }
+            const required = [
+              'hello myname ',
+              'about end',
+              'listoptend',
+              'Nodes searched: 720',
+              'startplay bad illegal_move',
+              'best '
+            ];
+            for (const token of required) {
+              if (!out.includes(token)) {
+                console.error('Missing expected U3P output:', token);
+                console.error(out);
+                process.exit(1);
+              }
+            }
+            console.log('DemoU3P smoke test passed.');
+          });
+          EOF
