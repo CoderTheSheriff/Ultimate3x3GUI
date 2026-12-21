@@ -36,6 +36,14 @@ jobs:
             npm install
           fi
 
+      - name: Ensure Electron binary is installed
+        run: |
+          set -euo pipefail
+          if [ ! -f node_modules/electron/path.txt ]; then
+            node node_modules/electron/install.js
+          fi
+          node -e "const p = require('electron'); console.log('Electron binary:', p);"
+
       - name: Verify dependencies
         run: |
           set -euo pipefail
