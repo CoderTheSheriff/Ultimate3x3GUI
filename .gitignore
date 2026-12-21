@@ -4,6 +4,7 @@ dist/
 
 npm-debug.log*
 *.log
+package-lock.json
 
 qox-builds/
 qox_build/
