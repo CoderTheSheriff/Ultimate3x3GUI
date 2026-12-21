@@ -40,7 +40,21 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -f node_modules/electron/path.txt ]; then
-            node node_modules/electron/install.js
+            node node_modules/electron/install.js || true
+          fi
+          if [ ! -f node_modules/electron/path.txt ]; then
+            EL_VER=$(node -p "require('./node_modules/electron/package.json').version")
+            ZIP_FILE=$(find "${HOME}/.cache/electron" -name "electron-v${EL_VER}-linux-x64.zip" 2>/dev/null | head -n 1)
+            if [ -z "${ZIP_FILE}" ]; then
+              echo "Downloading electron-v${EL_VER}-linux-x64.zip directly..."
+              ZIP_FILE="/tmp/electron-v${EL_VER}-linux-x64.zip"
+              curl -fsSL -o "${ZIP_FILE}" "https://github.com/electron/electron/releases/download/v${EL_VER}/electron-v${EL_VER}-linux-x64.zip"
+            fi
+            rm -rf node_modules/electron/dist
+            mkdir -p node_modules/electron/dist
+            unzip -q -o "${ZIP_FILE}" -d node_modules/electron/dist
+            chmod +x node_modules/electron/dist/electron
+            printf 'electron' > node_modules/electron/path.txt
           fi
           node -e "const p = require('electron'); console.log('Electron binary:', p);"
 
