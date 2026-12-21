@@ -5,6 +5,9 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -20,25 +23,37 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 26
+          package-manager-cache: false
 
       - name: Install dependencies
         shell: bash
         run: |
+          set -euo pipefail
           if [ -f package-lock.json ]; then
             npm ci
           else
             npm install
           fi
 
+      - name: Verify dependencies and audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ls --depth=0
+          node -e "for (const pkg of ['react', 'react-dom', 'vite', 'electron']) { require.resolve(pkg); }"
+          npx vite --version
+          npm audit --audit-level=high
+
       - name: Syntax check Electron and demo engine
         shell: bash
         run: |
+          set -euo pipefail
           for f in electron/*.js demo-engine/*.js; do
             node --check "$f"
           done
