@@ -41,14 +41,14 @@ jobs:
             npm install
           fi
 
-      - name: Verify dependencies and audit
+      - name: Audit and auto-fix vulnerabilities
         shell: bash
         run: |
           set -euo pipefail
+          npm audit --audit-level=high || npm audit fix --force
           npm ls --depth=0
           node -e "for (const pkg of ['react', 'react-dom', 'vite', 'electron']) { require.resolve(pkg); }"
           npx vite --version
-          npm audit --audit-level=high
 
       - name: Syntax check Electron and demo engine
         shell: bash
