@@ -5,6 +5,9 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   hygiene:
     name: Config, Artifacts & Audit
@@ -12,7 +15,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Validate JSON and YAML files
         run: |
@@ -42,18 +45,20 @@ jobs:
             exit 1
           fi
 
-      - name: Check for missing files referenced by package.json
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - name: Check package.json entry point
         run: |
           node -e "const fs = require('fs'); const pkg = require('./package.json'); if (!fs.existsSync(pkg.main)) { console.error('Missing main entry:', pkg.main); process.exit(1); }"
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Security audit (advisory)
-        continue-on-error: true
+      - name: Security audit
         run: |
-          if [ -f package-lock.json ]; then
-            npm audit --audit-level=high
+          set -euo pipefail
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts
           fi
+          npm audit --audit-level=high
