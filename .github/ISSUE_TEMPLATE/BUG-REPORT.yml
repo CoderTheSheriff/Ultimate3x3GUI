@@ -1,0 +1,71 @@
+name: Bug Report
+description: Report a bug in Ultimate3x3GUI
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Board and Analysis
+        - Engine Loading and U3P Protocol
+        - UT3G Save and Load
+        - QOXTesting and Match Runner
+        - UI, Theme, and Shortcuts
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: OS and Node.js Version
+      placeholder: "e.g., Windows 11, Node.js v20.11.0 (or Ubuntu 24.04 / macOS 14)"
+    validations:
+      required: true
+
+  - type: input
+    id: engine
+    attributes:
+      label: Engine Used (if applicable)
+      placeholder: "e.g., QuantumOX, DemoU3P 2.0.0, or None"
+    validations:
+      required: false
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Description and Steps to Reproduce
+      description: Describe the bug clearly and list the exact steps to trigger it.
+      placeholder: |
+        1. Launch Ultimate3x3GUI
+        2. Load engine ...
+        3. Click ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected vs Actual Behavior
+      description: Explain what you expected to happen and what actually happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: U3P Console Output, QOXTesting Build Log, or UTTTN
+      description: Paste any relevant log lines, error messages, or the UTTTN string where the issue occurred.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Scope Confirmation
+      options:
+        - label: I confirm this report is about Ultimate3x3GUI and not about an engine's choice of moves or playing strength.
+          required: true
