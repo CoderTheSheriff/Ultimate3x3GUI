@@ -1,0 +1,50 @@
+name: Electron Smoke
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: electron-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  launch:
+    name: Electron Launch Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build renderer
+        run: npm run build
+
+      - name: Verify Electron main modules load
+        run: |
+          node -e "require('./electron/engineManager'); require('./electron/matchStats'); require('./electron/matchRunner'); require('./electron/qoxBuilder');"
+
+      - name: Boot Electron headless
+        run: |
+          set +e
+          timeout 8s xvfb-run -a npx electron . --no-sandbox --disable-gpu
+          code=$?
+          if [ "$code" -ne 0 ] && [ "$code" -ne 124 ]; then
+            echo "Electron exited unexpectedly with code $code"
+            exit "$code"
+          fi
+          echo "Electron booted cleanly."
