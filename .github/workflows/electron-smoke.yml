@@ -5,6 +5,9 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: electron-smoke-${{ github.ref }}
   cancel-in-progress: true
@@ -16,20 +19,28 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 26
+          package-manager-cache: false
 
       - name: Install dependencies
         run: |
+          set -euo pipefail
           if [ -f package-lock.json ]; then
             npm ci
           else
             npm install
           fi
+
+      - name: Verify dependencies
+        run: |
+          set -euo pipefail
+          npm ls --depth=0
+          node -e "require.resolve('electron'); require.resolve('vite');"
 
       - name: Build renderer
         run: npm run build
