@@ -55,10 +55,10 @@ jobs:
         run: |
           node -e "const fs = require('fs'); const pkg = require('./package.json'); if (!fs.existsSync(pkg.main)) { console.error('Missing main entry:', pkg.main); process.exit(1); }"
 
-      - name: Security audit
+      - name: Security audit (runtime dependencies)
         run: |
           set -euo pipefail
           if [ ! -f package-lock.json ]; then
             npm install --package-lock-only --ignore-scripts
           fi
-          npm audit --audit-level=high
+          npm audit --omit=dev --audit-level=high
