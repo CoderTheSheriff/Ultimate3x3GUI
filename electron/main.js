@@ -43,9 +43,12 @@ function scheduleQoxCleanup(delayMs = 0) {
 }
 
 function createWindow() {
+  const iconPath = path.join(__dirname, 'icon.png');
+
   mainWindow = new BrowserWindow({
     width: 1420,
     height: 900,
+    icon: iconPath,
     minWidth: 1120,
     minHeight: 740,
     backgroundColor: '#121417',
@@ -231,7 +234,11 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('u3p:getBuiltinDemoPath', () => {
-    return path.join(__dirname, '..', 'demo-engine', 'demo-u3p-engine.js');
+    const rel = path.join('demo-engine', 'demo-u3p-engine.js');
+    if (app.isPackaged) {
+      return path.join(process.resourcesPath, 'app.asar.unpacked', rel);
+    }
+    return path.join(__dirname, '..', rel);
   });
 
   ipcMain.handle('system:cpuCount', () => {

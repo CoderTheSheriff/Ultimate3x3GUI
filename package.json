@@ -2,24 +2,74 @@
   "name": "ultimate3x3gui",
   "version": "1.0.0",
   "description": "Clean desktop GUI for Ultimate 3x3 Protocol (U3P) engines",
+  "author": "CoderTheSheriff",
   "main": "electron/main.js",
   "scripts": {
     "dev:renderer": "vite",
     "dev:electron": "cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .",
     "dev": "concurrently -k \"npm run dev:renderer\" \"wait-on http://localhost:5173 && npm run dev:electron\"",
     "build": "vite build",
-    "start": "vite build && electron ."
+    "start": "vite build && electron .",
+    "dist": "vite build && electron-builder --publish never"
   },
   "dependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^6.3.1",
-    "concurrently": "^8.2.2",
-    "cross-env": "^7.0.3",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
     "electron": "^45.8.2",
-    "vite": "^8.4.4",
-    "wait-on": "^7.2.0"
+    "electron-builder": "^27.0.0-alpha.18",
+    "vite": "^8.4.6",
+    "wait-on": "^10.0.0-rc.2"
+  },
+  "overrides": {
+    "node-gyp": {
+      "tar": "^8.2.0"
+    }
+  },
+  "build": {
+    "appId": "com.ultimate3x3gui.app",
+    "productName": "Ultimate3x3GUI",
+    "icon": "electron/icon.png",
+    "updateManifest": false,
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "verifyUpdateCodeSignature": false
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Game"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.board-games"
+    },
+    "asar": {
+      "unpack": [
+        "demo-engine/**/*"
+      ]
+    },
+    "fileOptions": {
+      "files": [
+        "dist/**/*",
+        "electron/**/*",
+        "demo-engine/**/*",
+        "package.json"
+      ]
+    }
   }
 }

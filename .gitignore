@@ -1,5 +1,7 @@
 node_modules/
 dist/
+release/
+build/
 .vite/
 
 npm-debug.log*
@@ -11,8 +13,8 @@ qox_build/
 u3p-qox-*/
 
 *.ut3g
-qox_summary.csv
-qox_summary.json
+*.csv
+*.json
 
 *.exe
 *.out
