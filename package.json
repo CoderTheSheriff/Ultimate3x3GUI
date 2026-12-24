@@ -1,8 +1,11 @@
 {
   "name": "ultimate3x3gui",
   "version": "1.0.0",
+  "author": {
+    "name": "CoderTheSheriff",
+    "email": "karuman2013@gmail.com"
+  },
   "description": "Clean desktop GUI for Ultimate 3x3 Protocol (U3P) engines",
-  "author": "CoderTheSheriff",
   "main": "electron/main.js",
   "scripts": {
     "dev:renderer": "vite",
