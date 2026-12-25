@@ -39,7 +39,8 @@ jobs:
           fi
 
       - name: Build executables
-        run: npm run dist -- -c.linux.maintainer="CoderTheSheriff <karuman2013@gmail.com>"
+        shell: bash
+        run: npm run dist -- --config.linux.maintainer="CoderTheSheriff <karuman2013@gmail.com>"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
