@@ -15,7 +15,6 @@ u3p-qox-*/
 *.ut3g
 *.env
 *.csv
-*.json
 
 *.exe
 *.out
