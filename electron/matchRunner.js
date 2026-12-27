@@ -772,6 +772,7 @@ class MatchRunner {
     this.draws = 0;
     this.lossesA = 0;
     this.completedGames = 0;
+    this.totalNodes = 0;
     this.nextGameNumber = 1;
     this.nextPairId = 1;
     this.pendingPairs = new Map();
@@ -867,15 +868,20 @@ class MatchRunner {
     const now = this.endedAt || Date.now();
     const elapsedMs = this.startedAt ? Math.max(0, now - this.startedAt) : 0;
     const gamesPerSec = elapsedMs > 500 ? (this.completedGames / (elapsedMs / 1000)) : 0;
-    const totalTarget = Number(cfg.totalGames) || 0;
-    const remainingGames = Math.max(0, totalTarget - this.completedGames);
-    const etaMs = gamesPerSec > 0.001 && !cfg.sprt?.enabled ? (remainingGames / gamesPerSec) * 1000 : null;
+    const unlimitedSprt = Boolean(cfg.sprt?.enabled);
+    const totalTarget = unlimitedSprt ? null : (Number(cfg.totalGames) || 0);
+    const remainingGames = unlimitedSprt ? 0 : Math.max(0, totalTarget - this.completedGames);
+    const etaMs = gamesPerSec > 0.001 && !unlimitedSprt ? (remainingGames / gamesPerSec) * 1000 : null;
+    const mnps = elapsedMs > 500 && this.totalNodes > 0 ? Number(((this.totalNodes / (elapsedMs / 1000)) / 1e6).toFixed(3)) : 0;
 
     return {
       status: this.status,
       stopReason: this.stopReason,
       completedGames: this.completedGames,
       totalGames: totalTarget,
+      unlimitedSprt,
+      totalNodes: this.totalNodes,
+      mnps,
       elapsedMs,
       gamesPerSec,
       etaMs,
@@ -953,11 +959,12 @@ class MatchRunner {
     if (this.jobQueue.length > 0) {
       return this.jobQueue.shift();
     }
-    const maxGames = Number(this.config.totalGames) || 1000;
+    const unlimitedSprt = Boolean(this.config.sprt?.enabled);
+    const maxGames = unlimitedSprt ? Infinity : (Number(this.config.totalGames) || 1000);
     if (this.nextGameNumber > maxGames) return null;
 
     const { opening, openingIndex } = this.nextOpening();
-    if (this.config.swapSides && this.nextGameNumber + 1 <= maxGames) {
+    if (this.config.swapSides && (unlimitedSprt || this.nextGameNumber + 1 <= maxGames)) {
       const pairId = this.nextPairId++;
       const g1 = this.nextGameNumber++;
       const g2 = this.nextGameNumber++;
@@ -1186,6 +1193,7 @@ class MatchRunner {
       }
 
       let lastScoreX = null;
+      let moveNodes = 0;
       const moveClock = { moveStart: Date.now() };
       this.activeMoveClocks.add(moveClock);
       let bestLine = null;
@@ -1194,6 +1202,11 @@ class MatchRunner {
       activeProc.send(srchCmd);
       try {
         bestLine = await activeProc.waitFor((line) => {
+          const nm = line.match(/\bnodes\s+(\d+)/i);
+          if (nm) {
+            const parsedNodes = parseInt(nm[1], 10);
+            if (Number.isFinite(parsedNodes) && parsedNodes > moveNodes) moveNodes = parsedNodes;
+          }
           if (/\bscore\s+(cb|win|-win)\b/i.test(line)) {
             const sc = parseScoreFromInfo(line);
             if (sc) {
@@ -1209,6 +1222,7 @@ class MatchRunner {
         moveErr = err;
       } finally {
         this.activeMoveClocks.delete(moveClock);
+        if (moveNodes > 0) this.totalNodes += moveNodes;
       }
 
       const elapsed = Math.max(0, Date.now() - moveClock.moveStart);
@@ -1475,6 +1489,7 @@ class MatchRunner {
     this.draws = 0;
     this.lossesA = 0;
     this.completedGames = 0;
+    this.totalNodes = 0;
     this.nextGameNumber = 1;
     this.nextPairId = 1;
     this.pendingPairs.clear();

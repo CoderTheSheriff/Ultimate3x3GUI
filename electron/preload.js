@@ -12,6 +12,13 @@ contextBridge.exposeInMainWorld('u3pBridge', {
   getCpuCount: () => ipcRenderer.invoke('system:cpuCount'),
   openExternal: (url) => ipcRenderer.invoke('system:openExternal', url),
   detectToolchain: () => ipcRenderer.invoke('qox:detectToolchain'),
+  getSystemSpecs: () => ipcRenderer.invoke('qox:getSystemSpecs'),
+  workerStart: (opts) => ipcRenderer.invoke('qox:workerStart', opts),
+  workerStop: () => ipcRenderer.invoke('qox:workerStop'),
+  workerStatus: () => ipcRenderer.invoke('qox:workerStatus'),
+  apiDashboard: (opts) => ipcRenderer.invoke('qox:apiDashboard', opts),
+  apiSubmitTest: (payload, apiUrl, apiKey) => ipcRenderer.invoke('qox:apiSubmitTest', { payload, apiUrl, apiKey }),
+  apiTestAction: (testId, action, apiUrl, apiKey) => ipcRenderer.invoke('qox:apiTestAction', { testId, action, apiUrl, apiKey }),
   qoxBuildAndRun: (payload) => ipcRenderer.invoke('qox:buildAndRun', payload),
   qoxCancelBuild: () => ipcRenderer.invoke('qox:cancelBuild'),
   startEngine: (slot, filePath, args) => ipcRenderer.invoke('u3p:start', { slot, filePath, args }),
@@ -57,5 +64,15 @@ contextBridge.exposeInMainWorld('u3pBridge', {
     const handler = (_, data) => callback(data);
     ipcRenderer.on('qox:buildStage', handler);
     return () => ipcRenderer.removeListener('qox:buildStage', handler);
+  },
+  onWorkerStatus: (callback) => {
+    const handler = (_, data) => callback(data);
+    ipcRenderer.on('qox:workerStatus', handler);
+    return () => ipcRenderer.removeListener('qox:workerStatus', handler);
+  },
+  onWorkerLog: (callback) => {
+    const handler = (_, data) => callback(data);
+    ipcRenderer.on('qox:workerLog', handler);
+    return () => ipcRenderer.removeListener('qox:workerLog', handler);
   }
 });

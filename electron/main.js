@@ -11,10 +11,13 @@ const {
   cleanupStaleQoxDirs,
   createTempBuildRoot
 } = require('./qoxBuilder');
+const { collectSystemSpecs } = require('./systemSpecs');
+const { QoxWorkerClient } = require('./qoxWorkerClient');
 
 let mainWindow = null;
 let engineManager = null;
 let matchRunner = null;
+let workerClient = null;
 let activeBuildAbort = null;
 let sleepBlockerId = null;
 let activeQoxBuildRoot = null;
@@ -25,6 +28,7 @@ function enablePowerSaveBlocker() {
 }
 
 function releasePowerSaveBlocker() {
+  if (workerClient?.running) return;
   if (sleepBlockerId !== null && powerSaveBlocker.isStarted(sleepBlockerId)) {
     powerSaveBlocker.stop(sleepBlockerId);
   }
@@ -43,12 +47,9 @@ function scheduleQoxCleanup(delayMs = 0) {
 }
 
 function createWindow() {
-  const iconPath = path.join(__dirname, 'icon.png');
-
   mainWindow = new BrowserWindow({
     width: 1420,
     height: 900,
-    icon: iconPath,
     minWidth: 1120,
     minHeight: 740,
     backgroundColor: '#121417',
@@ -91,12 +92,19 @@ app.whenReady().then(() => {
     sendToRenderer(channel, payload);
   });
 
+  workerClient = new QoxWorkerClient({
+    userDataPath: app.getPath('userData'),
+    sendToRenderer
+  });
+
   powerMonitor.on('suspend', () => {
     if (matchRunner) matchRunner.handleSystemSuspend();
+    if (workerClient?.runner) workerClient.runner.handleSystemSuspend();
   });
 
   powerMonitor.on('resume', () => {
     if (matchRunner) matchRunner.handleSystemResume();
+    if (workerClient?.runner) workerClient.runner.handleSystemResume();
   });
 
   ipcMain.handle('dialog:pickEngine', async () => {
@@ -234,11 +242,10 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('u3p:getBuiltinDemoPath', () => {
-    const rel = path.join('demo-engine', 'demo-u3p-engine.js');
     if (app.isPackaged) {
-      return path.join(process.resourcesPath, 'app.asar.unpacked', rel);
+      return path.join(process.resourcesPath, 'app.asar.unpacked', 'demo-engine', 'demo-u3p-engine.js');
     }
-    return path.join(__dirname, '..', rel);
+    return path.join(__dirname, '..', 'demo-engine', 'demo-u3p-engine.js');
   });
 
   ipcMain.handle('system:cpuCount', () => {
@@ -254,6 +261,53 @@ app.whenReady().then(() => {
 
   ipcMain.handle('qox:detectToolchain', async () => {
     return detectToolchain();
+  });
+
+  ipcMain.handle('qox:getSystemSpecs', async () => {
+    return collectSystemSpecs(app.getPath('userData'));
+  });
+
+  ipcMain.handle('qox:workerStart', async (_, opts) => {
+    const res = await workerClient.start(opts || {});
+    if (res?.ok) enablePowerSaveBlocker();
+    return res;
+  });
+
+  ipcMain.handle('qox:workerStop', async () => {
+    const res = await workerClient.stop();
+    if (matchRunner?.status !== 'running' && !activeBuildAbort) releasePowerSaveBlocker();
+    return res;
+  });
+
+  ipcMain.handle('qox:workerStatus', () => {
+    return workerClient.getStatus();
+  });
+
+  ipcMain.handle('qox:apiDashboard', async (_, opts) => {
+    try {
+      const data = await workerClient.getDashboard(opts || {});
+      return { ok: true, data };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('qox:apiSubmitTest', async (_, { payload, apiUrl, apiKey }) => {
+    try {
+      const data = await workerClient.submitTest(payload, { apiUrl, apiKey });
+      return { ok: true, data };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('qox:apiTestAction', async (_, { testId, action, apiUrl, apiKey }) => {
+    try {
+      const data = await workerClient.testAction(testId, action, { apiUrl, apiKey });
+      return { ok: true, data };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
   });
 
   ipcMain.handle('qox:cancelBuild', () => {
@@ -399,11 +453,13 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  if (workerClient) workerClient.stop();
   scheduleQoxCleanup(0);
   cleanupStaleQoxDirs(app.getPath('userData'));
 });
 
 app.on('window-all-closed', () => {
+  if (workerClient) workerClient.stop();
   if (activeBuildAbort) {
     activeBuildAbort.aborted = true;
     if (activeBuildAbort.currentChild) {

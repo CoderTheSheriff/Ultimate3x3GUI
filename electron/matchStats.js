@@ -106,6 +106,7 @@ function computeStandardElo(wins, draws, losses, baseElo = null) {
       elo: null,
       error95: null,
       los: null,
+      drawRatio: 0,
       absoluteElo: null,
       saturated: false
     };
@@ -147,19 +148,19 @@ function computeStandardElo(wins, draws, losses, baseElo = null) {
     elo,
     error95,
     los,
+    drawRatio: d,
     absoluteElo,
     saturated
   };
 }
 
 function computePentanomialStats(penta, baseElo = null) {
-  const counts = [
-    penta.ll || 0,
-    penta.ld || 0,
-    (penta.dd || 0) + (penta.wl || 0),
-    penta.wd || 0,
-    penta.ww || 0
-  ];
+  const ll = penta.ll || 0;
+  const ld = penta.ld || 0;
+  const mid = (penta.dd || 0) + (penta.wl || 0);
+  const wd = penta.wd || 0;
+  const ww = penta.ww || 0;
+  const counts = [ll, ld, mid, wd, ww];
   const scores = [0, 0.25, 0.5, 0.75, 1];
   const pairs = counts.reduce((a, b) => a + b, 0);
   if (pairs === 0) {
@@ -173,6 +174,7 @@ function computePentanomialStats(penta, baseElo = null) {
       nElo: null,
       nEloError95: null,
       los: null,
+      pairsRatio: null,
       absoluteElo: null
     };
   }
@@ -212,6 +214,10 @@ function computePentanomialStats(penta, baseElo = null) {
     los = 0;
   }
 
+  const posPairs = wd + ww;
+  const negPairs = ld + ll;
+  const pairsRatio = negPairs > 0 ? posPairs / negPairs : (posPairs > 0 ? Infinity : null);
+
   const hasBase = baseElo !== null && baseElo !== '' && Number.isFinite(Number(baseElo));
   const absoluteElo = hasBase && Number.isFinite(elo) ? Number(baseElo) + elo : null;
 
@@ -225,6 +231,7 @@ function computePentanomialStats(penta, baseElo = null) {
     nElo: Number.isFinite(nElo) ? nElo : 0,
     nEloError95,
     los,
+    pairsRatio,
     absoluteElo
   };
 }
