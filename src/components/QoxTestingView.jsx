@@ -4,7 +4,7 @@ import { LlrChart, EloChart, PentaChart } from './QoxCharts';
 import QoxWorkersTab from './QoxWorkersTab';
 
 const STORAGE_KEY = 'ultimate3x3gui-qox-state-v3';
-const DEFAULT_API_URL = 'https://YOUR-APP-NAME.koyeb.app';
+const DEFAULT_API_URL = 'https://ultimate3x3gui.onrender.com/';
 
 const DEFAULT_GITHUB = {
   username: '',
@@ -270,10 +270,6 @@ export default function QoxTestingView({
 
   const fetchDashboard = useCallback(async () => {
     if (!window.u3pBridge?.apiDashboard) return;
-    if (!apiUrl || apiUrl.includes('YOUR-APP-NAME.koyeb.app')) {
-      setDashError('Configure your Koyeb API URL in Workers to connect.');
-      return;
-    }
     const res = await window.u3pBridge.apiDashboard({ apiUrl, apiKey });
     if (res?.ok) {
       setDashboard(res.data);
