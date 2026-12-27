@@ -1,26 +1,79 @@
 name: Release
 
 on:
+  release:
+    types: [published]
   push:
     tags:
-      - "v*"
+      - "u3g_*.*.*"
   workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    name: Validate Tag
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.check_tag.outputs.should_run }}
+      tag: ${{ steps.check_tag.outputs.tag }}
+      version: ${{ steps.check_tag.outputs.version }}
+
+    steps:
+      - name: Check u3g_X.X.X tag
+        id: check_tag
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          TAG="${RELEASE_TAG:-$REF_NAME}"
+          if [[ "$TAG" =~ ^u3g_[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            echo "version=${TAG#u3g_}" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping tag '$TAG' (expected u3g_X.X.X)"
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "version=" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
-    name: Build (${{ matrix.os }})
+    name: Build (${{ matrix.label }})
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        include:
+          - os: windows-latest
+            label: Windows
+            artifact: Ultimate3x3GUI-windows
+          - os: ubuntu-latest
+            label: Linux & macOS
+            artifact: Ultimate3x3GUI-linux-macos
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag || github.ref }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -38,26 +91,45 @@ jobs:
             npm install
           fi
 
-      - name: Build executables
+      - name: Sync version from tag
+        if: needs.check.outputs.version != ''
         shell: bash
-        run: npm run dist -- --config.linux.maintainer="CoderTheSheriff <karuman2013@gmail.com>"
+        env:
+          TAG_VERSION: ${{ needs.check.outputs.version }}
+        run: npm version "$TAG_VERSION" --no-git-tag-version --allow-same-version
+
+      - name: Build renderer
+        run: npm run build
+
+      - name: Package Windows executables
+        if: matrix.os == 'windows-latest'
+        run: npx electron-builder --win --publish never
+
+      - name: Package Linux and macOS executables
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          set -euo pipefail
+          npx electron-builder --linux --publish never
+          npx electron-builder --mac zip --arm64 --x64 --publish never
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Ultimate3x3GUI-${{ matrix.os }}
+          name: ${{ matrix.artifact }}
           if-no-files-found: error
           path: |
             release/*.exe
             release/*.AppImage
             release/*.deb
-            release/*.dmg
+            release/*.zip
             !release/*.blockmap
 
   publish:
     name: Publish GitHub Release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, build]
+    if: needs.check.outputs.tag != ''
     runs-on: ubuntu-latest
 
     steps:
@@ -67,9 +139,10 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: Create GitHub Release
+      - name: Upload assets to GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ needs.check.outputs.tag }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           working_directory: artifacts
@@ -77,4 +150,4 @@ jobs:
             *.exe
             *.AppImage
             *.deb
-            *.dmg
+            *.zip
