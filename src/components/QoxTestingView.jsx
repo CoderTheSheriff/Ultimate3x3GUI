@@ -3,8 +3,8 @@ import { IconPlay, IconStop, IconUpload } from './SvgIcons';
 import { LlrChart, EloChart, PentaChart } from './QoxCharts';
 import QoxWorkersTab from './QoxWorkersTab';
 
-const STORAGE_KEY = 'ultimate3x3gui-qox-state-v3';
-const DEFAULT_API_URL = 'https://ultimate3x3gui.onrender.com/';
+const STORAGE_KEY = 'ultimate3x3gui-qox-state-v4';
+const DEFAULT_API_URL = 'https://ultimate3x3gui.onrender.com';
 
 const DEFAULT_GITHUB = {
   username: '',
@@ -189,6 +189,8 @@ export default function QoxTestingView({
   const [submitForm, setSubmitForm] = useState(DEFAULT_SUBMIT);
   const [submitErr, setSubmitErr] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [commitFetching, setCommitFetching] = useState(false);
+  const [infoTouched, setInfoTouched] = useState(false);
 
   const [dashboard, setDashboard] = useState(null);
   const [dashError, setDashError] = useState('');
@@ -268,8 +270,42 @@ export default function QoxTestingView({
     };
   }, [saved]);
 
+  const loadCommitMessage = useCallback(async (repoVal, branchVal, force = false) => {
+    if (!window.u3pBridge?.fetchCommitInfo) return;
+    const r = String(repoVal || '').trim();
+    const b = String(branchVal || '').trim();
+    if (!r || !b) return;
+    setCommitFetching(true);
+    try {
+      const res = await window.u3pBridge.fetchCommitInfo(r, b);
+      if (res?.ok && res.message) {
+        setSubmitForm((p) => {
+          if (!force && infoTouched && p.info.trim()) return p;
+          return { ...p, info: res.message };
+        });
+      }
+    } finally {
+      setCommitFetching(false);
+    }
+  }, [infoTouched]);
+
+  useEffect(() => {
+    if (!submitModalOpen) return;
+    const r = submitForm.repo.trim();
+    const b = submitForm.branch.trim();
+    if (!r || !b || infoTouched) return;
+    const timer = setTimeout(() => {
+      loadCommitMessage(r, b, false);
+    }, 550);
+    return () => clearTimeout(timer);
+  }, [submitModalOpen, submitForm.repo, submitForm.branch, infoTouched, loadCommitMessage]);
+
   const fetchDashboard = useCallback(async () => {
     if (!window.u3pBridge?.apiDashboard) return;
+    if (!apiUrl || !apiUrl.trim()) {
+      setDashError('Configure your API Server URL in Workers to connect.');
+      return;
+    }
     const res = await window.u3pBridge.apiDashboard({ apiUrl, apiKey });
     if (res?.ok) {
       setDashboard(res.data);
@@ -390,7 +426,7 @@ export default function QoxTestingView({
   const buildSanitizedConfig = () => ({
     ...config,
     totalGames: config.sprt.enabled ? null : Math.max(2, Math.round(toFiniteNum(config.totalGames, 10000))),
-    concurrency: Math.max(1, Math.min(32, Math.round(toFiniteNum(config.concurrency, 4)))),
+    concurrency: Math.max(1, Math.min(cpuCount, Math.round(toFiniteNum(config.concurrency, 4)))),
     maxPlies: Math.max(20, Math.round(toFiniteNum(config.maxPlies, 90))),
     timeControl: {
       ...config.timeControl,
@@ -539,6 +575,7 @@ export default function QoxTestingView({
         setSubmitErr(res?.error || 'Failed to submit test.');
       } else {
         setSubmitModalOpen(false);
+        setInfoTouched(false);
         setSubmitForm((p) => ({ ...p, branch: '', info: '' }));
         if (onNotify) onNotify(`Submitted ${payload.branch} to queue.`);
         fetchDashboard();
@@ -762,7 +799,7 @@ export default function QoxTestingView({
               </div>
             </div>
             <div className="qox-queue-top-actions">
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => setSubmitModalOpen(true)}>+ New Test</button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => { setInfoTouched(false); setSubmitModalOpen(true); }}>+ New Test</button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={fetchDashboard}>Refresh</button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={onBackToBoard}>&larr; Board</button>
             </div>
@@ -1215,8 +1252,8 @@ export default function QoxTestingView({
                         <span className="field-hint mono">{config.concurrency} / {cpuCount} threads</span>
                       </div>
                       <div className="match-slider-row">
-                        <input type="range" min={1} max={Math.max(16, cpuCount)} disabled={isLocked} value={toFiniteNum(config.concurrency, 1)} onChange={(e) => setConfig((p) => ({ ...p, concurrency: parseInt(e.target.value, 10) || 1 }))} />
-                        <input type="number" min={1} max={32} className="text-input mono match-num-sm" disabled={isLocked} value={config.concurrency} onChange={(e) => setConfig((p) => ({ ...p, concurrency: parseNumOrKeep(e.target.value, p.concurrency) }))} />
+                        <input type="range" min={1} max={cpuCount} disabled={isLocked} value={toFiniteNum(config.concurrency, 1)} onChange={(e) => setConfig((p) => ({ ...p, concurrency: parseInt(e.target.value, 10) || 1 }))} />
+                        <input type="number" min={1} max={cpuCount} className="text-input mono match-num-sm" disabled={isLocked} value={config.concurrency} onChange={(e) => setConfig((p) => ({ ...p, concurrency: parseNumOrKeep(e.target.value, p.concurrency) }))} />
                       </div>
                     </div>
 
@@ -1728,7 +1765,7 @@ export default function QoxTestingView({
                 </div>
                 <div className="field-group">
                   <label className="field-label">Threads</label>
-                  <input type="number" min={1} max={16} className="text-input mono" value={submitForm.threads} onChange={(e) => setSubmitForm((p) => ({ ...p, threads: e.target.value }))} />
+                  <input type="number" min={1} max={cpuCount} className="text-input mono" value={submitForm.threads} onChange={(e) => setSubmitForm((p) => ({ ...p, threads: e.target.value }))} />
                 </div>
               </div>
 
@@ -1767,8 +1804,22 @@ export default function QoxTestingView({
               )}
 
               <div className="field-group">
-                <label className="field-label">Description</label>
-                <input type="text" className="text-input" placeholder="Patch summary" value={submitForm.info} onChange={(e) => setSubmitForm((p) => ({ ...p, info: e.target.value }))} />
+                <div className="field-label-row">
+                  <label className="field-label">Description {commitFetching ? '(fetching commit...)' : ''}</label>
+                  <button type="button" className="btn-link" disabled={commitFetching || !submitForm.repo.trim() || !submitForm.branch.trim()} onClick={() => loadCommitMessage(submitForm.repo, submitForm.branch, true)}>
+                    Fetch commit
+                  </button>
+                </div>
+                <textarea
+                  rows={3}
+                  className="text-area"
+                  placeholder="Auto-filled from latest commit message & description"
+                  value={submitForm.info}
+                  onChange={(e) => {
+                    setInfoTouched(true);
+                    setSubmitForm((p) => ({ ...p, info: e.target.value }));
+                  }}
+                />
               </div>
 
               {submitErr && <div className="match-error-banner">{submitErr}</div>}

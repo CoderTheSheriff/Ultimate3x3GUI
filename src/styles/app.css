@@ -1954,7 +1954,7 @@ textarea {
 
 .match-workspace {
   display: grid;
-  grid-template-columns: 420px minmax(0, 1fr);
+  grid-template-columns: 460px minmax(0, 1fr);
   gap: 20px;
   width: 100%;
   height: 100%;
@@ -2690,7 +2690,7 @@ textarea {
 
 @media (max-width: 1220px) {
   .match-workspace {
-    grid-template-columns: 370px minmax(0, 1fr);
+    grid-template-columns: 410px minmax(0, 1fr);
   }
   .match-metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3519,6 +3519,9 @@ textarea {
 }
 
 .qox-queue-shell {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -3773,6 +3776,7 @@ textarea {
 .qox-qr-desc {
   color: var(--text-main);
   line-height: 1.35;
+  white-space: pre-line;
 }
 
 .qox-qr-actions {

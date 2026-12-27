@@ -56,8 +56,8 @@ export default function QoxWorkersTab({
       if (onStopWorker) await onStopWorker();
       return;
     }
-    if (!apiUrl || apiUrl.includes('YOUR-APP-NAME.koyeb.app')) {
-      setErrMsg('Enter your Koyeb API URL first.');
+    if (!apiUrl || !apiUrl.trim()) {
+      setErrMsg('Enter your API Server URL first.');
       return;
     }
     if (!username.trim()) {
@@ -120,7 +120,7 @@ export default function QoxWorkersTab({
                 type="text"
                 className="text-input mono"
                 disabled={isRunning}
-                placeholder="https://YOUR-APP-NAME.koyeb.app"
+                placeholder="https://ultimate3x3gui.onrender.com"
                 value={apiUrl}
                 onChange={(e) => onApiUrlChange && onApiUrlChange(e.target.value)}
               />

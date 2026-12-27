@@ -1018,7 +1018,7 @@ class MatchRunner {
       }
     }
 
-    const concurrency = Math.max(1, Math.min(32, parseInt(config.concurrency, 10) || 1));
+    const concurrency = Math.max(1, parseInt(config.concurrency, 10) || 1);
     this.status = 'running';
     this.stopReason = '';
     this.startedAt = Date.now();

@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('u3pBridge', {
   openExternal: (url) => ipcRenderer.invoke('system:openExternal', url),
   detectToolchain: () => ipcRenderer.invoke('qox:detectToolchain'),
   getSystemSpecs: () => ipcRenderer.invoke('qox:getSystemSpecs'),
+  fetchCommitInfo: (repo, branch) => ipcRenderer.invoke('qox:fetchCommitInfo', { repo, branch }),
   workerStart: (opts) => ipcRenderer.invoke('qox:workerStart', opts),
   workerStop: () => ipcRenderer.invoke('qox:workerStop'),
   workerStatus: () => ipcRenderer.invoke('qox:workerStatus'),

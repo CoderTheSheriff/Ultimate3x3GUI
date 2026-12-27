@@ -5,7 +5,7 @@ const { MatchRunner } = require('./matchRunner');
 const { buildGithubBranch, cleanupBuildDir } = require('./qoxBuilder');
 const { collectSystemSpecs, benchmarkEngineMnps } = require('./systemSpecs');
 
-const DEFAULT_API_URL = process.env.QOX_API_URL || 'https://ultimate3x3gui.onrender.com/';
+const DEFAULT_API_URL = process.env.QOX_API_URL || 'https://ultimate3x3gui.onrender.com';
 const WORKER_BUILD_PREFIX = 'u3p-qox-worker-';
 
 function normalizeApiUrl(url) {
@@ -62,7 +62,7 @@ class QoxWorkerClient {
   async apiRequest(endpoint, { method = 'GET', body = null, apiUrl = null, apiKey = null } = {}) {
     const base = normalizeApiUrl(apiUrl || this.apiUrl);
     const key = apiKey !== null ? apiKey : this.apiKey;
-    if (!base || base.includes('ultimate3x3gui.')) {
+    if (!base) {
       throw new Error('Set your API Server URL before connecting.');
     }
     const headers = { 'Content-Type': 'application/json' };

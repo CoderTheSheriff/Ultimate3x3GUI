@@ -263,6 +263,36 @@ app.whenReady().then(() => {
     return detectToolchain();
   });
 
+  ipcMain.handle('qox:fetchCommitInfo', async (_, { repo, branch }) => {
+    const raw = String(repo || '').trim().replace(/\.git$/i, '').replace(/\/+$/, '');
+    const br = String(branch || '').trim();
+    if (!raw || !br) return { ok: false, error: 'Repository and branch required' };
+    let slug = raw;
+    if (/^https?:\/\/github\.com\//i.test(raw)) {
+      slug = raw.replace(/^https?:\/\/github\.com\//i, '').replace(/\/tree\/.*$/, '');
+    } else if (!raw.includes('/')) {
+      slug = `${raw}/QuantumOX`;
+    }
+    const parts = slug.split('/').filter(Boolean);
+    if (parts.length < 2) return { ok: false, error: 'Invalid GitHub repo' };
+    const url = `https://api.github.com/repos/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}/commits/${encodeURIComponent(br)}`;
+    try {
+      const res = await fetch(url, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'Ultimate3x3GUI'
+        }
+      });
+      if (!res.ok) return { ok: false, error: `GitHub HTTP ${res.status}` };
+      const data = await res.json();
+      const message = String(data?.commit?.message || '').trim();
+      const sha = String(data?.sha || '').slice(0, 7);
+      return { ok: true, message, sha };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   ipcMain.handle('qox:getSystemSpecs', async () => {
     return collectSystemSpecs(app.getPath('userData'));
   });
