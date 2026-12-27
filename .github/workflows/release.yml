@@ -111,7 +111,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           set -euo pipefail
-          npx electron-builder --linux --publish never
+          npx electron-builder --linux --publish never -c.linux.maintainer="${{ github.repository_owner }} <${{ github.repository_owner }}@users.noreply.github.com>"
           npx electron-builder --mac zip --arm64 --x64 --publish never
 
       - name: Upload build artifacts
